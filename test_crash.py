@@ -38,7 +38,7 @@ def slow_receiver():
 
 def test_killed_worker_job_is_finished_by_another(db, slow_receiver):
     add_job(db, slow_receiver)
-    env = {**os.environ, "DATABASE_URL": DSN, "LEASE_SECONDS": "1"}
+    env = {**os.environ, "DATABASE_URL": DSN, "LEASE_SECONDS": "1", "WEBHOOK_SECRET": "test-secret"}
     process = subprocess.Popen([sys.executable, "run_worker.py"], env=env)
     try:
         assert slow_receiver.arrived.wait(10)

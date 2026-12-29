@@ -1,8 +1,11 @@
 import http.client
 import json
+import os
+import time
 import urllib.request
 
 from claims import claim, complete
+from signing import sign
 
 FAIL_SQL = """
 UPDATE deliveries
@@ -21,10 +24,17 @@ opener = urllib.request.build_opener(NoRedirect)
 
 
 def send(url, key, payload):
+    body = json.dumps(payload).encode()
+    headers = {"Content-Type": "application/json", "Idempotency-Key": key}
+    secret = os.environ.get("WEBHOOK_SECRET")
+    if secret:
+        timestamp = str(int(time.time()))
+        headers["Webhook-Timestamp"] = timestamp
+        headers["Webhook-Signature"] = sign(secret, timestamp, body)
     request = urllib.request.Request(
         url,
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "Idempotency-Key": key},
+        data=body,
+        headers=headers,
         method="POST",
     )
     try:
