@@ -21,9 +21,9 @@ Needs PostgreSQL. Set TEST_DATABASE_URL to an empty test database
 
 ## Limits
 - The API has no authentication.
-- run_worker.py handles one job and exits.
+- The worker does not reconnect if the database connection drops.
 - Destination URLs are checked when accepted, not again when sent (DNS rebinding).
-- Requests are not signed.
+- One signing secret is shared by all destinations.
 - Not load tested, not used in production.
 
 ## API
@@ -36,3 +36,12 @@ Needs PostgreSQL. Set TEST_DATABASE_URL to an empty test database
 Run it with DATABASE_URL set to a database that has schema.sql applied:
 
     uvicorn api:app
+
+## Worker and signatures
+Set DATABASE_URL and WEBHOOK_SECRET, then run:
+
+    python run_worker.py
+
+Each request has Webhook-Timestamp and Webhook-Signature headers. The
+signature is HMAC-SHA256 of "timestamp.body". Receivers can check it with
+verify() in signing.py, which also rejects timestamps older than 5 minutes.
