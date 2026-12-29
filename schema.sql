@@ -15,3 +15,5 @@ CREATE TABLE deliveries (
 CREATE INDEX deliveries_pending_idx
     ON deliveries (next_attempt_at)
     WHERE status = 'pending';
+
+CREATE INDEX deliveries_lease_idx ON deliveries (lease_expires_at) WHERE status = 'processing';
