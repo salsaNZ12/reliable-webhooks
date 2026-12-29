@@ -34,10 +34,10 @@ def send(url, key, payload):
         return False
 
 
-def run_once(conn, max_attempts=5, base_delay=2):
+def run_once(conn, max_attempts=5, base_delay=2, lease_seconds=30):
     """conn must be in autocommit mode, so the claim is saved before sending."""
     bury(conn, max_attempts)
-    job = claim(conn)
+    job = claim(conn, lease_seconds)
     if job is None:
         return False
     job_id, token = job
