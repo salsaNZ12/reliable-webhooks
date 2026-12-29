@@ -20,8 +20,19 @@ Needs PostgreSQL. Set TEST_DATABASE_URL to an empty test database
     python -m pytest -v
 
 ## Limits
-- No HTTP API yet: jobs are inserted with SQL.
+- The API has no authentication.
 - run_worker.py handles one job and exits.
-- Destination URLs are not restricted (SSRF risk). Do not accept untrusted URLs.
+- Destination URLs are checked when accepted, not again when sent (DNS rebinding).
 - Requests are not signed.
 - Not load tested, not used in production.
+
+## API
+- POST /deliveries with an Idempotency-Key header and a JSON body with
+  endpoint_url and payload. Returns 201, or 200 for a repeated request,
+  409 if the key was used with a different body, and 422 for a URL that
+  does not resolve to a public address.
+- GET /deliveries/{id} returns the status and number of attempts.
+
+Run it with DATABASE_URL set to a database that has schema.sql applied:
+
+    uvicorn api:app
