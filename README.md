@@ -20,20 +20,24 @@ Needs PostgreSQL. Set TEST_DATABASE_URL to an empty test database
     python -m pytest -v
 
 ## Limits
-- The API has no authentication.
+- One shared API key: no per-client keys, ownership, or rate limiting.
 - The worker does not reconnect if the database connection drops.
 - Destination URLs are checked when accepted, not again when sent (DNS rebinding).
 - One signing secret is shared by all destinations.
 - Not load tested, not used in production.
 
 ## API
+Send the key in an X-API-Key header on every request, otherwise the API
+returns 401. The /docs and /openapi.json pages stay public.
+
 - POST /deliveries with an Idempotency-Key header and a JSON body with
   endpoint_url and payload. Returns 201, or 200 for a repeated request,
   409 if the key was used with a different body, and 422 for a URL that
   does not resolve to a public address.
 - GET /deliveries/{id} returns the status and number of attempts.
 
-Run it with DATABASE_URL set to a database that has schema.sql applied:
+Run it with API_KEY set, and DATABASE_URL set to a database that has
+schema.sql applied:
 
     uvicorn api:app
 

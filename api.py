@@ -1,13 +1,32 @@
+import hmac
 import os
+from contextlib import asynccontextmanager
 
 import psycopg
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi.security import APIKeyHeader
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from urlcheck import is_public_url
 
-app = FastAPI()
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def require_api_key(key: str | None = Depends(api_key_header)):
+    expected = os.environ["API_KEY"]
+    if not hmac.compare_digest((key or "").encode(), expected.encode()):
+        raise HTTPException(401, "Invalid or missing API key")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    if not os.environ.get("API_KEY"):
+        raise RuntimeError("API_KEY must be set")
+    yield
+
+
+app = FastAPI(dependencies=[Depends(require_api_key)], lifespan=lifespan)
 
 
 class NewDelivery(BaseModel):
