@@ -20,6 +20,20 @@ that can run ALTER DATABASE, and access to the postgres database. Then:
     pip install -r requirements.txt
     python -m pytest -v
 
+## Load test
+loadtest.py fills a throwaway database (webhooks_load) with jobs and measures
+deliveries per second. On one Windows laptop with PostgreSQL 17 in Docker,
+10,000 queued jobs, a local receiver with no delay, two runs each:
+
+| Workers | Before the claim index | After |
+|---|---|---|
+| 4 | 206-227 per second | 271-298 per second |
+| 8 | 297-397 per second | 404-495 per second |
+
+The claim query was reading and sorting the whole queue for every job. An index
+on (next_attempt_at, id) lets it read from the front instead. Numbers vary a lot
+between runs. For a database created earlier, run add_claim_index.sql once.
+
 ## Limits
 - One shared API key: no per-client keys, ownership, or rate limiting.
 - A network that goes silent without closing the connection is not handled or tested.
@@ -27,7 +41,7 @@ that can run ALTER DATABASE, and access to the postgres database. Then:
 - Destination secrets are stored as plain text in the database.
 - Destinations without their own secret use the shared WEBHOOK_SECRET.
 - Rotating a secret takes effect at once, with no overlap period.
-- Not load tested, not used in production.
+- Load tested on one laptop only, not used in production.
 
 ## API
 Send the key in an X-API-Key header on every request, otherwise the API
