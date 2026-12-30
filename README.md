@@ -14,7 +14,8 @@ Idempotency-Key header to ignore duplicates. test_crash.py shows this.
 
 ## Run the tests
 Needs PostgreSQL. Set TEST_DATABASE_URL to an empty test database
-(the tests drop the deliveries table), then:
+(the tests drop the deliveries table). The reconnect test also needs a user
+that can run ALTER DATABASE, and access to the postgres database. Then:
 
     pip install -r requirements.txt
     python -m pytest -v
@@ -22,7 +23,7 @@ Needs PostgreSQL. Set TEST_DATABASE_URL to an empty test database
 ## Limits
 - One shared API key: no per-client keys, ownership, or rate limiting.
 - A network that goes silent without closing the connection is not handled or tested.
-- Destination URLs are checked when accepted, not again when sent (DNS rebinding).
+- The worker ignores HTTP proxy settings, so it needs direct network access.
 - One signing secret is shared by all destinations.
 - Not load tested, not used in production.
 
@@ -42,6 +43,10 @@ schema.sql applied:
     uvicorn api:app
 
 ## Worker and signatures
+The worker checks the destination address again when it connects, and connects
+to the address it checked. For local testing only, set
+ALLOW_PRIVATE_DESTINATIONS=1 to turn this check off.
+
 If the database connection drops, the worker logs it and reconnects, waiting
 1, 2, 4... up to 30 seconds. A job in progress is picked up again when its
 lease expires, so it can be sent twice.

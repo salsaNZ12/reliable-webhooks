@@ -3,6 +3,17 @@ import socket
 from urllib.parse import urlsplit
 
 
+def public_addresses(host, port):
+    """Resolve once and return the addresses, only if all of them are public."""
+    found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    addresses = [item[4][0] for item in found]
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if not ip.is_global or ip.is_multicast:
+            raise OSError(f"{host} resolves to a non-public address")
+    return addresses
+
+
 def is_public_url(url):
     """True only for http(s) URLs whose host resolves to public addresses."""
     try:
@@ -11,8 +22,7 @@ def is_public_url(url):
             return False
         if parts.username or parts.password:
             return False
-        found = socket.getaddrinfo(parts.hostname, parts.port or 443)
-        addresses = [ipaddress.ip_address(item[4][0]) for item in found]
+        public_addresses(parts.hostname, parts.port or 443)
     except (OSError, ValueError):
         return False
-    return all(a.is_global and not a.is_multicast for a in addresses)
+    return True

@@ -1,11 +1,16 @@
 import http.client
 import json
+import logging
 import os
+import socket
 import time
 import urllib.request
 
 from claims import claim, complete
 from signing import sign
+from urlcheck import public_addresses
+
+log = logging.getLogger("worker")
 
 FAIL_SQL = """
 UPDATE deliveries
@@ -20,7 +25,51 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-opener = urllib.request.build_opener(NoRedirect)
+def connect_checked(address, timeout, source_address=None):
+    """Check the address at send time, then connect to that exact IP."""
+    host, port = address
+    if os.environ.get("ALLOW_PRIVATE_DESTINATIONS") == "1":
+        return socket.create_connection(address, timeout, source_address)
+    try:
+        addresses = public_addresses(host, port)
+    except OSError as error:
+        log.warning("not sending: %s", error)
+        raise
+    for ip in addresses[:-1]:
+        try:
+            return socket.create_connection((ip, port), timeout, source_address)
+        except OSError:
+            pass
+    return socket.create_connection((addresses[-1], port), timeout, source_address)
+
+
+class CheckedHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = connect_checked
+
+
+class CheckedHTTPSConnection(http.client.HTTPSConnection):
+    # TLS still verifies the certificate against the host name, not the IP.
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = connect_checked
+
+
+class CheckedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, request):
+        return self.do_open(CheckedHTTPConnection, request)
+
+
+class CheckedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(CheckedHTTPSConnection, request)
+
+
+# No proxy: through a proxy, the address check would not see the real destination.
+opener = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}), NoRedirect, CheckedHTTPHandler, CheckedHTTPSHandler
+)
 
 
 def send(url, key, payload):
