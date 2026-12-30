@@ -21,7 +21,7 @@ Needs PostgreSQL. Set TEST_DATABASE_URL to an empty test database
 
 ## Limits
 - One shared API key: no per-client keys, ownership, or rate limiting.
-- The worker does not reconnect if the database connection drops.
+- A network that goes silent without closing the connection is not handled or tested.
 - Destination URLs are checked when accepted, not again when sent (DNS rebinding).
 - One signing secret is shared by all destinations.
 - Not load tested, not used in production.
@@ -42,6 +42,10 @@ schema.sql applied:
     uvicorn api:app
 
 ## Worker and signatures
+If the database connection drops, the worker logs it and reconnects, waiting
+1, 2, 4... up to 30 seconds. A job in progress is picked up again when its
+lease expires, so it can be sent twice.
+
 Set DATABASE_URL and WEBHOOK_SECRET, then run:
 
     python run_worker.py
