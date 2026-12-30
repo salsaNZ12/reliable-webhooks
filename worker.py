@@ -8,7 +8,7 @@ import urllib.request
 
 from claims import claim, complete
 from signing import sign
-from urlcheck import public_addresses
+from urlcheck import origin_of, public_addresses
 
 log = logging.getLogger("worker")
 
@@ -72,10 +72,10 @@ opener = urllib.request.build_opener(
 )
 
 
-def send(url, key, payload):
+def send(url, key, payload, secret=None):
     body = json.dumps(payload).encode()
     headers = {"Content-Type": "application/json", "Idempotency-Key": key}
-    secret = os.environ.get("WEBHOOK_SECRET")
+    secret = secret or os.environ.get("WEBHOOK_SECRET")
     if secret:
         timestamp = str(int(time.time()))
         headers["Webhook-Timestamp"] = timestamp
@@ -105,7 +105,10 @@ def run_once(conn, max_attempts=5, base_delay=2, lease_seconds=30):
         "FROM deliveries WHERE id = %s",
         (job_id,),
     ).fetchone()
-    if send(url, key, payload):
+    own = conn.execute(
+        "SELECT secret FROM destinations WHERE origin = %s", (origin_of(url),)
+    ).fetchone()
+    if send(url, key, payload, own[0] if own else None):
         complete(conn, job_id, token)
     else:
         status = "dead" if attempts >= max_attempts else "pending"

@@ -24,7 +24,9 @@ that can run ALTER DATABASE, and access to the postgres database. Then:
 - One shared API key: no per-client keys, ownership, or rate limiting.
 - A network that goes silent without closing the connection is not handled or tested.
 - The worker ignores HTTP proxy settings, so it needs direct network access.
-- One signing secret is shared by all destinations.
+- Destination secrets are stored as plain text in the database.
+- Destinations without their own secret use the shared WEBHOOK_SECRET.
+- Rotating a secret takes effect at once, with no overlap period.
 - Not load tested, not used in production.
 
 ## API
@@ -41,6 +43,11 @@ Run it with API_KEY set, and DATABASE_URL set to a database that has
 schema.sql applied:
 
     uvicorn api:app
+
+## Secrets per destination
+POST /destinations with endpoint_url returns a secret for that scheme, host
+and port. It returns 409 if one exists, unless the body has rotate set to true.
+For a database created earlier, run add_destinations.sql once.
 
 ## Worker and signatures
 The worker checks the destination address again when it connects, and connects

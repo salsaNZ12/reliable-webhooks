@@ -12,7 +12,7 @@ DSN = os.environ["TEST_DATABASE_URL"]
 @pytest.fixture
 def db():
     with psycopg.connect(DSN, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS deliveries")
+        conn.execute("DROP TABLE IF EXISTS deliveries, destinations")
         conn.execute(Path("schema.sql").read_text())
         yield conn
 

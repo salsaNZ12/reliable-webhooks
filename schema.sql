@@ -17,3 +17,9 @@ CREATE INDEX deliveries_pending_idx
     WHERE status = 'pending';
 
 CREATE INDEX deliveries_lease_idx ON deliveries (lease_expires_at) WHERE status = 'processing';
+
+CREATE TABLE IF NOT EXISTS destinations (
+    origin     TEXT        PRIMARY KEY,
+    secret     TEXT        NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

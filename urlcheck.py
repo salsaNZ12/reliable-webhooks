@@ -14,6 +14,13 @@ def public_addresses(host, port):
     return addresses
 
 
+def origin_of(url):
+    """scheme://host:port, so every path on one server shares one secret."""
+    parts = urlsplit(url)
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    return f"{parts.scheme}://{parts.hostname.rstrip('.')}:{port}"
+
+
 def is_public_url(url):
     """True only for http(s) URLs whose host resolves to public addresses."""
     try:
